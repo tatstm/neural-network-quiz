@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neural Network Quiz</title>
+<meta name="description" content="Five questions on a tiny three-layer neural network written in NumPy.">
+<style>
+  :root {
+    --bg: #faf8f4; --panel: #ffffff; --ink: #1d1c1a; --muted: #77726a;
+    --line: #e6e1d8; --accent: #2e7d4f; --accent-soft: #e8f3ec;
+    --wrong: #b5483a; --wrong-soft: #f8e9e6; --code-bg: #f4f1ea;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161614; --panel: #1e1e1b; --ink: #ebe8e1; --muted: #99948a;
+      --line: #32312d; --accent: #6fc493; --accent-soft: #1f3228;
+      --wrong: #e58a7c; --wrong-soft: #3a2320; --code-bg: #1b1b18;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 56px 24px 96px; }
+  header { margin-bottom: 40px; }
+  h1 { font: 500 2.6rem/1.1 var(--serif); letter-spacing: -0.01em; margin: 0 0 10px; }
+  header p { margin: 0; color: var(--muted); max-width: 46ch; }
+  .grid { display: grid; gap: 40px; }
+  @media (min-width: 980px) {
+    .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+    aside { position: sticky; top: 24px; order: 2; }
+  }
+  code { font-family: var(--mono); font-size: 0.88em; color: var(--accent); }
+
+  /* code panel */
+  details { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  summary {
+    cursor: pointer; padding: 12px 18px; font-size: 0.78rem; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--muted); user-select: none;
+  }
+  details[open] summary { border-bottom: 1px solid var(--line); }
+  pre {
+    margin: 0; padding: 14px 0; overflow: auto; max-height: calc(100vh - 110px);
+    font: 12.5px/1.65 var(--mono); background: var(--code-bg); counter-reset: ln;
+  }
+  pre span.l { display: block; padding-right: 18px; white-space: pre; }
+  pre span.l::before {
+    counter-increment: ln; content: counter(ln, decimal-leading-zero);
+    display: inline-block; width: 3.4em; padding-right: 1.1em; text-align: right;
+    color: var(--muted); opacity: 0.6; user-select: none;
+  }
+  pre .c { color: var(--accent); }
+  pre .k { color: #3d6fb4; }
+  pre .n { color: #b0792a; }
+  @media (prefers-color-scheme: dark) { pre .k { color: #86aee6; } pre .n { color: #d9a55c; } }
+
+  /* questions */
+  .q { padding: 0 0 34px; margin: 0 0 34px; border: 0; border-bottom: 1px solid var(--line); min-width: 0; }
+  .q legend { padding: 0; font: 500 1.2rem/1.45 var(--serif); margin-bottom: 14px; }
+  .q legend .num { color: var(--muted); font: 500 0.78rem/1 var(--mono); display: block; margin-bottom: 8px; letter-spacing: 0.08em; }
+  .opt {
+    display: flex; gap: 12px; align-items: baseline; padding: 10px 14px; margin: 6px 0;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--panel);
+    cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  .opt:hover { border-color: var(--muted); }
+  .opt input { position: absolute; opacity: 0; }
+  .opt .letter { font: 500 0.8rem var(--mono); color: var(--muted); flex: none; }
+  .opt:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+  .opt:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .checked .opt { cursor: default; }
+  .checked .opt:hover { border-color: var(--line); }
+  .checked .opt.right, .checked .opt.right:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .checked .opt.wrong, .checked .opt.wrong:hover { border-color: var(--wrong); background: var(--wrong-soft); }
+  .why { display: none; margin: 14px 0 0; padding-left: 14px; border-left: 2px solid var(--accent); color: var(--muted); font-size: 0.94rem; }
+  .checked .why { display: block; }
+
+  .bar { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  button {
+    font: inherit; font-weight: 500; padding: 11px 22px; border-radius: 999px; border: 0;
+    background: var(--ink); color: var(--bg); cursor: pointer; transition: opacity .15s;
+  }
+  button:disabled { opacity: 0.3; cursor: not-allowed; }
+  #score { font: 500 1.3rem var(--serif); }
+  #hint { color: var(--muted); font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Neural Network Quiz</h1>
+    <p>Five questions on a tiny three-layer network. Read the reference code, pick one answer each, then check.</p>
+  </header>
+
+  <div class="grid">
+    <aside>
+      <details id="ref" open>
+        <summary>Reference code</summary>
+        <pre id="code" tabindex="0" aria-label="Reference code"></pre>
+      </details>
+    </aside>
+
+    <main>
+      <form id="quiz"></form>
+      <div class="bar">
+        <button id="check" type="button" disabled>Check answers</button>
+        <span id="score" role="status"></span>
+        <span id="hint"></span>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+const CODE = `import numpy as np
+
+def nonlin(x,deriv=False):
+    if(deriv==True):
+        return x*(1-x)
+
+    return 1/(1+np.exp(-x))
+
+X = np.array([[0,0,1],
+              [0,1,1],
+              [1,0,1],
+              [1,1,1]])
+
+y = np.array([[0],
+              [1],
+              [1],
+              [0]])
+
+np.random.seed(1)
+
+# randomly initialize our weights with mean 0
+syn0 = 2*np.random.random((3,4)) - 1
+syn1 = 2*np.random.random((4,1)) - 1
+
+for j in xrange(60000):
+
+    # Feed forward through layers 0, 1, and 2
+    l0 = X
+    l1 = nonlin(np.dot(l0,syn0))
+    l2 = nonlin(np.dot(l1,syn1))
+
+    # how much did we miss the target value?
+    l2_error = y - l2
+
+    if (j% 10000) == 0:
+        print "Error:" + str(np.mean(np.abs(l2_error)))
+
+    # in what direction is the target value?
+    # were we really sure? if so, don't change too much.
+    l2_delta = l2_error*nonlin(l2,deriv=True)
+
+    # how much did each l1 value contribute to the l2 error (according to the weights)?
+    l1_error = l2_delta.dot(syn1.T)
+
+    # in what direction is the target l1?
+    # were we really sure? if so, don't change too much.
+    l1_delta = l1_error * nonlin(l1,deriv=True)
+
+    syn1 += l1.T.dot(l2_delta)
+    syn0 += l0.T.dot(l1_delta)`;
+
+const QUESTIONS = [
+  {
+    q: "What is the shape of `l0.T.dot(l1_delta)`, the amount added to `syn0`?",
+    options: ["(3, 4)", "(4, 3)", "(4, 4)", "(3, 3)", "(3, 1)", "(4, 1)"],
+    answer: 0,
+    why: "`l0.T` is (3, 4) and `l1_delta` is (4, 4), so the product is (3, 4). It has to match `syn0` to be added to it."
+  },
+  {
+    q: "The first printed error is about 0.496. What does that number show?",
+    options: [
+      "It is calculated before `syn0` or `syn1` has been changed at all.",
+      "It is the average of the four values in `l2_error`.",
+      "It is the average size of the four errors, ignoring whether each one is positive or negative.",
+      "A and C", "A and B", "All of the above"
+    ],
+    answer: 3,
+    why: "It prints at `j = 0`, before the first weight update, and `np.mean(np.abs(...))` averages the absolute values, not the signed errors."
+  },
+  {
+    q: "Two examples both have y = 1. Example A predicts `l2 = 0.6`, and example B predicts `l2 = 0.9`. Which has the larger `l2_delta`, and by roughly how much?",
+    options: [
+      "A, about 4 times bigger", "A, about 10 times bigger", "A, about 2.7 times bigger",
+      "B, about 10 times bigger", "They're equal, because both have y = 1",
+      "B, because the network is more confident about it"
+    ],
+    answer: 1,
+    why: "`l2_delta` = (y − l2) · l2 · (1 − l2). A: 0.4 × 0.6 × 0.4 = 0.096. B: 0.1 × 0.9 × 0.1 = 0.009. That is about 10.7 times."
+  },
+  {
+    q: "In `l1_error = l2_delta.dot(syn1.T)`, suppose the weight in `syn1` coming from one hidden neuron is almost 0. What will that neuron's `l1_error` be?",
+    options: [
+      "All of the below",
+      "That neuron's `l1_error` values will be close to 0.",
+      "The weights in `syn0` leading into that neuron will barely change on this iteration.",
+      "That neuron's weight in `syn1` will stay close to 0 for the rest of training, because nothing can update it.",
+      "B and D", "B and C"
+    ],
+    answer: 5,
+    why: "Its `l1_error` is `l2_delta` times a near-zero weight, so `l1_delta` and the `syn0` update for it are near zero too. But `syn1` is updated by `l1.T.dot(l2_delta)`, which does not depend on the weight's current value, so it can still move."
+  },
+  {
+    q: "Across the 60,000 iterations, which variables carry their values over from one iteration to the next instead of being recalculated?",
+    options: [
+      "`syn0`", "`syn1`", "`l1` and `l2`", "All of the above", "A and B",
+      "None of the above, because every variable is recalculated on each pass"
+    ],
+    answer: 4,
+    why: "Only the weights persist: `syn0` and `syn1` are changed with `+=`. `l1` and `l2` are computed fresh from them on every pass."
+  }
+];
+
+const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const fmt = s => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
+
+// reference code
+document.getElementById("code").innerHTML = CODE.split("\n").map(line => {
+  const m = line.match(/^(\s*)(#.*)$/);
+  let html;
+  if (m) html = m[1] + '<span class="c">' + esc(m[2]) + "</span>";
+  else html = esc(line)
+    .replace(/(&quot;|")(.*?)(&quot;|")/g, '<span class="n">"$2"</span>')
+    .replace(/\b(import|as|def|if|return|for|in|print|True|False)\b(?![^<]*<\/span>)/g, '<span class="k">$1</span>');
+  return '<span class="l">' + (html || " ") + "</span>";
+}).join("");
+if (window.matchMedia("(max-width: 979px)").matches) document.getElementById("ref").open = false;
+
+// quiz
+const form = document.getElementById("quiz");
+const btn = document.getElementById("check");
+const score = document.getElementById("score");
+const hint = document.getElementById("hint");
+const L = "ABCDEF";
+
+form.innerHTML = QUESTIONS.map((item, i) => `
+  <fieldset class="q" data-i="${i}">
+    <legend><span class="num">QUESTION ${i + 1} / ${QUESTIONS.length}</span>${fmt(item.q)}</legend>
+    ${item.options.map((o, k) => `
+      <label class="opt"><input type="radio" name="q${i}" value="${k}">
+        <span class="letter">${L[k]}</span><span>${fmt(o)}</span></label>`).join("")}
+    <p class="why">${fmt(item.why)}</p>
+  </fieldset>`).join("");
+
+const picked = i => form.querySelector(`input[name=q${i}]:checked`);
+let done = false;
+
+function refresh() {
+  const n = QUESTIONS.filter((_, i) => picked(i)).length;
+  btn.disabled = n < QUESTIONS.length;
+  hint.textContent = n < QUESTIONS.length ? `${n} of ${QUESTIONS.length} answered` : "";
+}
+form.addEventListener("change", refresh);
+refresh();
+
+btn.addEventListener("click", () => {
+  if (done) {
+    done = false;
+    form.reset();
+    form.querySelectorAll(".q").forEach(f => {
+      f.classList.remove("checked");
+      f.querySelectorAll(".opt").forEach(o => o.classList.remove("right", "wrong"));
+      f.querySelectorAll("input").forEach(r => r.disabled = false);
+    });
+    btn.textContent = "Check answers";
+    score.textContent = "";
+    refresh();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    return;
+  }
+  let right = 0;
+  QUESTIONS.forEach((item, i) => {
+    const f = form.querySelector(`.q[data-i="${i}"]`);
+    const choice = +picked(i).value;
+    if (choice === item.answer) right++;
+    f.classList.add("checked");
+    f.querySelectorAll(".opt").forEach((o, k) => {
+      if (k === item.answer) o.classList.add("right");
+      else if (k === choice) o.classList.add("wrong");
+      o.querySelector("input").disabled = true;
+    });
+  });
+  done = true;
+  score.textContent = `${right} / ${QUESTIONS.length}`;
+  hint.textContent = "";
+  btn.textContent = "Try again";
+});
+</script>
+</body>
+</html>
